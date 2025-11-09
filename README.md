@@ -1,20 +1,133 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# 🔐 Veracode Templates - devsecops-scanner
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+## Templates Reutilizables de Veracode para Azure Pipelines
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+---
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+## 📁 Estructura
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+```
+veracode-templates/
+├── README.md
+├── java/
+│   ├── veracode-sast-java.yml    ← SAST para Java/Maven
+│   └── veracode-sca-java.yml     ← SCA para dependencias Maven
+├── nodejs/
+│   └── veracode-sca-nodejs.yml   ← SCA para npm (futuro)
+└── docs/
+    └── java-integration-guide.md
+```
+
+---
+
+## 🚀 Uso Rápido - Java/Maven
+
+### **En tu azure-pipelines.yml:**
+
+```yaml
+resources:
+  repositories:
+    - repository: veracode_templates
+      type: git
+      name: devsecops-scanner/veracode-templates
+      ref: main
+
+stages:
+  - stage: Security
+    jobs:
+      # Veracode SAST
+      - template: java/veracode-sast-java.yml@veracode_templates
+        parameters:
+          appName: 'MiApp'
+          artifactName: 'maven-build'
+          mockMode: true  # false para modo real
+      
+      # Veracode SCA
+      - template: java/veracode-sca-java.yml@veracode_templates
+        parameters:
+          appName: 'MiApp'
+          mockMode: true  # false para modo real
+```
+
+---
+
+## 🧪 Modo Mock (Sin Credenciales)
+
+Todos los templates soportan **mockMode** para testing:
+
+```yaml
+mockMode: true   # Simula scan, retorna success
+mockMode: false  # Ejecuta scan real con Veracode
+```
+
+**Ventajas del modo mock:**
+- ✅ Validar estructura del pipeline
+- ✅ Testing sin esperar credenciales
+- ✅ Demos y training
+- ✅ Desarrollo rápido
+
+---
+
+## 🔧 Configuración para Modo Real
+
+### **1. Variable Group: veracode-credentials**
+
+```
+Azure DevOps → Project Settings → Pipelines → Library
+→ + Variable group
+→ Name: veracode-credentials
+
+Variables:
+  VERACODE_API_ID: [solicitar a Security Team]
+  VERACODE_API_KEY: [solicitar a Security Team]
+  VERACODE_SCA_TOKEN: [solicitar a Security Team]
+```
+
+### **2. Service Connection: VeracodeConnection**
+
+```
+Azure DevOps → Project Settings → Service connections
+→ + New service connection → Veracode
+
+Name: VeracodeConnection
+API ID: $(VERACODE_API_ID)
+API Key: $(VERACODE_API_KEY)
+```
+
+### **3. Activar en tu pipeline:**
+
+```yaml
+variables:
+  - group: veracode-credentials  # Agregar
+
+stages:
+  - stage: Security
+    jobs:
+      - template: java/veracode-sast-java.yml@veracode_templates
+        parameters:
+          mockMode: false  # Cambiar a false
+```
+
+---
+
+## 📚 Templates Disponibles
+
+| Template | Propósito | Mock Mode | Status |
+|----------|-----------|-----------|--------|
+| `java/veracode-sast-java.yml` | SAST para Java/Maven | ✅ | ✅ Disponible |
+| `java/veracode-sca-java.yml` | SCA para Maven dependencies | ✅ | ✅ Disponible |
+| `nodejs/veracode-sca-nodejs.yml` | SCA para npm | ✅ | 🚧 Futuro |
+
+---
+
+## 📞 Soporte
+
+- **Slack:** #devsecops-support
+- **Email:** devsecops@empresa.com
+- **Credenciales:** security-team@empresa.com
+
+---
+
+**Mantenido por:** DevSecOps Team  
+**Última actualización:** 2025  
+**Versión:** 1.0

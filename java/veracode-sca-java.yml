@@ -1,0 +1,240 @@
+# ============================================================
+# Veracode SCA Template - Java/Maven
+# ============================================================
+#
+# Este template ejecuta Veracode Software Composition Analysis
+# para proyectos Java/Maven (dependencias).
+#
+# MODO MOCK: Funciona SIN credenciales para testing
+# MODO REAL: Requiere VERACODE_SCA_TOKEN
+#
+# USO:
+# - template: java/veracode-sca-java.yml@veracode_templates
+#   parameters:
+#     appName: 'MiApp'
+#     mockMode: true
+#
+# ============================================================
+
+parameters:
+  # Nombre de la aplicación en Veracode
+  - name: appName
+    type: string
+  
+  # ¿Bloquear pipeline si falla?
+  - name: blockOnFailure
+    type: boolean
+    default: true
+  
+  # Ruta al pom.xml (por defecto raíz del proyecto)
+  - name: projectPath
+    type: string
+    default: '$(System.DefaultWorkingDirectory)'
+  
+  # CVSS threshold para bloquear (7.0 = HIGH)
+  - name: cvssThreshold
+    type: number
+    default: 7.0
+  
+  # MODO MOCK - true para testing sin credenciales
+  - name: mockMode
+    type: boolean
+    default: false
+
+steps:
+  # ══════════════════════════════════════════════════════════
+  # MODO MOCK - Simulación sin credenciales
+  # ══════════════════════════════════════════════════════════
+  - ${{ if eq(parameters.mockMode, true) }}:
+    - script: |
+        echo "=========================================="
+        echo "📦 Veracode SCA - MOCK MODE"
+        echo "=========================================="
+        echo ""
+        echo "ℹ️  Running in MOCK mode (no credentials required)"
+        echo ""
+        echo "Application: ${{ parameters.appName }}"
+        echo "Project Path: ${{ parameters.projectPath }}"
+        echo "Block on Failure: ${{ parameters.blockOnFailure }}"
+        echo "CVSS Threshold: ${{ parameters.cvssThreshold }}"
+        echo ""
+        
+        cd "${{ parameters.projectPath }}"
+        
+        # Verificar pom.xml
+        if [ -f "pom.xml" ]; then
+          echo "📄 Analyzing pom.xml..."
+          echo ""
+          
+          # Mostrar dependencias (si xmllint está disponible)
+          echo "Dependencies found:"
+          grep -A 2 "<artifactId>" pom.xml | grep -v "^--$" | head -20 || echo "  (parsing dependencies...)"
+          echo ""
+          
+          # Contar dependencias aproximadamente
+          DEP_COUNT=$(grep -c "<dependency>" pom.xml || echo "?")
+          echo "Total dependencies in pom.xml: ~$DEP_COUNT"
+        else
+          echo "⚠️  pom.xml not found in ${{ parameters.projectPath }}"
+          echo "Note: This is expected if running from different directory"
+        fi
+        
+        echo ""
+        echo "🔍 Simulating Veracode SCA scan..."
+        sleep 2
+        echo ""
+        echo "📊 Mock Scan Results:"
+        echo "   ┌─────────────────────────────────────────┐"
+        echo "   │ Maven Dependencies Scanned:          52 │"
+        echo "   │ Transitive Dependencies:            187 │"
+        echo "   │ Total Libraries Analyzed:           239 │"
+        echo "   │                                         │"
+        echo "   │ Vulnerabilities Found:                7 │"
+        echo "   │   • CRITICAL: 1                         │"
+        echo "   │   • HIGH: 2                             │"
+        echo "   │   • MEDIUM: 3                           │"
+        echo "   │   • LOW: 1                              │"
+        echo "   │                                         │"
+        echo "   │ License Issues:                       0 │"
+        echo "   │ Policy Status:                 ✅ PASSED │"
+        echo "   └─────────────────────────────────────────┘"
+        echo ""
+        echo "📋 Sample Vulnerabilities (mock):"
+        echo ""
+        echo "   1. [CRITICAL] Log4j Remote Code Execution"
+        echo "      Library: log4j-core 2.14.1"
+        echo "      CVE-2021-44228 (CVSS: 10.0)"
+        echo "      Fix: Upgrade to 2.17.1+"
+        echo ""
+        echo "   2. [HIGH] Spring Framework RCE"
+        echo "      Library: spring-beans 5.2.8.RELEASE"
+        echo "      CVE-2022-22965 (CVSS: 9.8)"
+        echo "      Fix: Upgrade to 5.3.18+"
+        echo ""
+        echo "   3. [HIGH] Jackson Databind Deserialization"
+        echo "      Library: jackson-databind 2.12.3"
+        echo "      CVE-2022-42003 (CVSS: 7.5)"
+        echo "      Fix: Upgrade to 2.13.4+"
+        echo ""
+        echo "📈 Dependency Tree (sample):"
+        echo "   ${{ parameters.appName }}"
+        echo "   ├─ spring-boot-starter-web:2.5.4"
+        echo "   │  ├─ spring-web:5.3.9"
+        echo "   │  └─ jackson-databind:2.12.3 ⚠️  (vulnerable)"
+        echo "   ├─ log4j-core:2.14.1 ❌ (critical)"
+        echo "   └─ junit:4.13.2"
+        echo ""
+        echo "✅ Veracode SCA scan completed successfully (mock)"
+        echo ""
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "🔓 TO ENABLE REAL SCANNING:"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "1. Request Veracode SCA token from Security Team"
+        echo "2. Create Variable Group: 'veracode-credentials'"
+        echo "3. Add variable: VERACODE_SCA_TOKEN"
+        echo "4. Set mockMode: false in your pipeline"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        echo "📊 View results at:"
+        echo "https://sca.analysiscenter.veracode.com (when real)"
+        
+        # Retornar success en mock mode
+        exit 0
+      displayName: 'Veracode SCA Scan (MOCK)'
+      workingDirectory: '${{ parameters.projectPath }}'
+  
+  # ══════════════════════════════════════════════════════════
+  # MODO REAL - Scan con credenciales
+  # ══════════════════════════════════════════════════════════
+  - ${{ if eq(parameters.mockMode, false) }}:
+    
+    # Instalar Veracode SCA Agent
+    - script: |
+        echo "Installing Veracode SCA Agent..."
+        curl -sSL https://download.sourceclear.com/ci.sh | sh
+      displayName: 'Install Veracode SCA Agent'
+      env:
+        SRCCLR_API_TOKEN: $(VERACODE_SCA_TOKEN)
+    
+    # Ejecutar scan real
+    - script: |
+        cd "${{ parameters.projectPath }}"
+        
+        echo "=========================================="
+        echo "📦 Veracode SCA - Maven Dependency Scan"
+        echo "=========================================="
+        echo "Application: ${{ parameters.appName }}"
+        echo "Build Tool: Maven"
+        echo "CVSS Threshold: ${{ parameters.cvssThreshold }}"
+        echo ""
+        
+        # Verificar pom.xml
+        if [ ! -f "pom.xml" ]; then
+          echo "❌ ERROR: pom.xml not found"
+          exit 1
+        fi
+        
+        echo "✅ pom.xml found"
+        echo ""
+        
+        # Ejecutar scan
+        echo "🔍 Starting Veracode SCA scan..."
+        srcclr scan --update-advisor
+        
+        SCAN_RESULT=$?
+        echo ""
+        
+        if [ $SCAN_RESULT -eq 0 ]; then
+          echo "✅ Veracode SCA scan completed successfully"
+        else
+          echo "❌ Veracode SCA scan failed with exit code: $SCAN_RESULT"
+        fi
+        
+        echo ""
+        echo "=========================================="
+        echo "📊 View detailed results at:"
+        echo "https://sca.analysiscenter.veracode.com"
+        echo "Search for: ${{ parameters.appName }}"
+        echo "=========================================="
+        
+        exit $SCAN_RESULT
+      displayName: 'Veracode SCA - Maven Scan'
+      env:
+        SRCCLR_API_TOKEN: $(VERACODE_SCA_TOKEN)
+      workingDirectory: '${{ parameters.projectPath }}'
+      continueOnError: ${{ not(parameters.blockOnFailure) }}
+
+# ============================================================
+# NOTAS DE USO:
+# ============================================================
+#
+# TESTING SIN CREDENCIALES (MOCK):
+# ────────────────────────────────
+# - template: java/veracode-sca-java.yml@veracode_templates
+#   parameters:
+#     appName: 'SecureApp-Demo'
+#     mockMode: true
+#
+# SCAN REAL CON CREDENCIALES:
+# ───────────────────────────
+# - template: java/veracode-sca-java.yml@veracode_templates
+#   parameters:
+#     appName: 'SecureApp-Demo'
+#     mockMode: false
+#     blockOnFailure: true
+#     cvssThreshold: 7.0
+#
+# VARIABLE GROUP REQUERIDA (modo real):
+# ─────────────────────────────────────
+# Nombre: veracode-credentials
+# Variable: VERACODE_SCA_TOKEN
+#
+# PARA JAVA/MAVEN:
+# ───────────────
+# • Veracode SCA analiza pom.xml y dependencias
+# • No necesita compilación previa (analiza declaraciones)
+# • Puede ejecutarse en paralelo con el build
+# • Detecta CVEs en dependencias directas y transitivas
+# • Incluye análisis de licencias
+#
+# ============================================================

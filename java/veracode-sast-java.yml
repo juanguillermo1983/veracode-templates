@@ -1,0 +1,258 @@
+# ============================================================
+# Veracode SAST Template - Java/Maven
+# ============================================================
+#
+# Este template ejecuta Veracode Static Analysis para Java.
+#
+# MODO MOCK: Funciona SIN credenciales para testing
+# MODO REAL: Requiere credenciales en Variable Group
+#
+# USO:
+# - template: java/veracode-sast-java.yml@veracode_templates
+#   parameters:
+#     appName: 'MiApp'
+#     artifactName: 'maven-build'
+#     mockMode: true
+#
+# ============================================================
+
+parameters:
+  # Nombre de la aplicación en Veracode
+  - name: appName
+    type: string
+  
+  # Nombre del artifact publicado (con los JARs)
+  - name: artifactName
+    type: string
+    default: 'maven-build'
+  
+  # ¿Bloquear pipeline si falla?
+  - name: blockOnFailure
+    type: boolean
+    default: true
+  
+  # Timeout del scan en minutos
+  - name: scanTimeout
+    type: number
+    default: 60
+  
+  # MODO MOCK - true para testing sin credenciales
+  - name: mockMode
+    type: boolean
+    default: false
+
+steps:
+  # ══════════════════════════════════════════════════════════
+  # MODO MOCK - Simulación sin credenciales
+  # ══════════════════════════════════════════════════════════
+  - ${{ if eq(parameters.mockMode, true) }}:
+    - script: |
+        echo "=========================================="
+        echo "🛡️  Veracode SAST - MOCK MODE"
+        echo "=========================================="
+        echo ""
+        echo "ℹ️  Running in MOCK mode (no credentials required)"
+        echo ""
+        echo "Application: ${{ parameters.appName }}"
+        echo "Artifact: ${{ parameters.artifactName }}"
+        echo "Block on Failure: ${{ parameters.blockOnFailure }}"
+        echo "Scan Timeout: ${{ parameters.scanTimeout }} minutes"
+        echo ""
+        
+        # Simular descarga de artifact
+        echo "📥 Simulating artifact download..."
+        echo "   Artifact: ${{ parameters.artifactName }}"
+        echo "   Expected files: *.jar, *.war"
+        echo ""
+        
+        # Listar artifacts que se escanearían
+        echo "📦 Mock artifacts to scan:"
+        echo "   • ${{ parameters.appName }}-1.0.0.jar (15.2 MB)"
+        echo "   • ${{ parameters.appName }}-dependencies.jar (45.8 MB)"
+        echo "   Total size: 61.0 MB"
+        echo ""
+        
+        # Simular validación
+        echo "✅ Artifact validation: PASSED"
+        echo ""
+        
+        # Simular upload y scan
+        echo "🔍 Simulating Veracode SAST scan..."
+        sleep 2
+        echo ""
+        echo "📊 Mock Scan Results:"
+        echo "   ┌─────────────────────────────────────┐"
+        echo "   │ Scan Status:              ✅ Complete │"
+        echo "   │ Files Scanned:                   187 │"
+        echo "   │ Lines of Code:                 45,234 │"
+        echo "   │                                      │"
+        echo "   │ Security Flaws Found:              5 │"
+        echo "   │   • VERY HIGH: 0                     │"
+        echo "   │   • HIGH: 1                          │"
+        echo "   │   • MEDIUM: 2                        │"
+        echo "   │   • LOW: 2                           │"
+        echo "   │                                      │"
+        echo "   │ Policy Compliance:        ✅ PASSED  │"
+        echo "   │ Security Rating:                  B+ │"
+        echo "   └─────────────────────────────────────┘"
+        echo ""
+        echo "📋 Sample Vulnerabilities (mock):"
+        echo "   1. [HIGH] SQL Injection potential"
+        echo "      File: UserController.java:145"
+        echo "      CWE-89: Improper Neutralization of SQL Commands"
+        echo ""
+        echo "   2. [MEDIUM] Cross-Site Scripting (XSS)"
+        echo "      File: ReportService.java:89"
+        echo "      CWE-79: Improper Input Validation"
+        echo ""
+        echo "✅ Veracode SAST scan completed successfully (mock)"
+        echo ""
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "🔓 TO ENABLE REAL SCANNING:"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "1. Request Veracode credentials from Security Team"
+        echo "2. Create Variable Group: 'veracode-credentials'"
+        echo "3. Add variables: VERACODE_API_ID, VERACODE_API_KEY"
+        echo "4. Create Service Connection: 'VeracodeConnection'"
+        echo "5. Set mockMode: false in your pipeline"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        echo "📊 View mock results at:"
+        echo "https://analysiscenter.veracode.com (when real)"
+        
+        # Retornar success en mock mode
+        exit 0
+      displayName: 'Veracode SAST Scan (MOCK)'
+  
+  # ══════════════════════════════════════════════════════════
+  # MODO REAL - Scan con credenciales
+  # ══════════════════════════════════════════════════════════
+  - ${{ if eq(parameters.mockMode, false) }}:
+    
+    # Descargar artifacts del build
+    - task: DownloadPipelineArtifact@2
+      displayName: 'Download Build Artifacts'
+      inputs:
+        buildType: 'current'
+        artifactName: '${{ parameters.artifactName }}'
+        targetPath: '$(Pipeline.Workspace)/artifacts'
+    
+    # Validar que los artifacts existen
+    - script: |
+        echo "=========================================="
+        echo "📦 Veracode SAST - Artifact Validation"
+        echo "=========================================="
+        echo ""
+        
+        cd $(Pipeline.Workspace)/artifacts
+        
+        # Listar JARs disponibles
+        echo "📁 Available artifacts:"
+        ls -lh *.jar *.war 2>/dev/null || echo "No JAR/WAR files found"
+        echo ""
+        
+        # Contar JARs (excluyendo sources y javadoc)
+        JAR_COUNT=$(find . -name "*.jar" -o -name "*.war" | grep -v "sources" | grep -v "javadoc" | wc -l)
+        echo "Total artifacts to scan: $JAR_COUNT"
+        
+        if [ $JAR_COUNT -eq 0 ]; then
+          echo "❌ ERROR: No JAR/WAR files found for scanning"
+          echo "Expected artifact: ${{ parameters.artifactName }}"
+          exit 1
+        fi
+        
+        # Verificar tamaño total
+        TOTAL_SIZE=$(du -sh . | cut -f1)
+        echo "Total size: $TOTAL_SIZE"
+        echo ""
+        echo "✅ Artifact validation: PASSED"
+        echo "=========================================="
+      displayName: 'Validate Artifacts for Veracode'
+      workingDirectory: '$(Pipeline.Workspace)/artifacts'
+    
+    # Ejecutar Veracode SAST
+    - task: Veracode@3
+      displayName: 'Veracode SAST - Upload & Scan'
+      inputs:
+        # Conexión
+        ConnectionDetailsSelection: 'Endpoint'
+        AnalysisService: 'VeracodeConnection'
+        
+        # Aplicación
+        veracodeAppProfile: '${{ parameters.appName }}'
+        version: '$(Build.BuildNumber)-$(Build.SourceBranchName)'
+        createProfile: false
+        
+        # Archivos a escanear
+        filepath: '$(Pipeline.Workspace)/artifacts/*.jar'
+        
+        # Exclusiones
+        exclude: '**/*-sources.jar,**/*-javadoc.jar,**/test-*.jar'
+        
+        # Configuración del scan
+        failBuildIfUploadAndScanBuildStepFails: ${{ parameters.blockOnFailure }}
+        failBuildOnPolicyFail: ${{ parameters.blockOnFailure }}
+        importResults: true
+        maximumWaitTime: '${{ parameters.scanTimeout }}'
+      continueOnError: ${{ not(parameters.blockOnFailure) }}
+    
+    # Post-scan: Resumen
+    - script: |
+        echo "=========================================="
+        echo "📊 Veracode SAST Scan Completed"
+        echo "=========================================="
+        echo "Application: ${{ parameters.appName }}"
+        echo "Version: $(Build.BuildNumber)-$(Build.SourceBranchName)"
+        echo ""
+        echo "View detailed results at:"
+        echo "https://analysiscenter.veracode.com"
+        echo ""
+        echo "Search for: ${{ parameters.appName }}"
+        echo "=========================================="
+      displayName: 'Scan Summary'
+      condition: always()
+
+# ============================================================
+# NOTAS DE USO:
+# ============================================================
+#
+# TESTING SIN CREDENCIALES (MOCK):
+# ────────────────────────────────
+# - template: java/veracode-sast-java.yml@veracode_templates
+#   parameters:
+#     appName: 'SecureApp-Demo'
+#     artifactName: 'maven-build'
+#     mockMode: true
+#
+# SCAN REAL CON CREDENCIALES:
+# ───────────────────────────
+# - template: java/veracode-sast-java.yml@veracode_templates
+#   parameters:
+#     appName: 'SecureApp-Demo'
+#     artifactName: 'maven-build'
+#     mockMode: false
+#     blockOnFailure: true
+#     scanTimeout: 60
+#
+# PREREQUISITOS (modo real):
+# ─────────────────────────
+# 1. Variable Group: veracode-credentials
+#    - VERACODE_API_ID
+#    - VERACODE_API_KEY
+#
+# 2. Service Connection: VeracodeConnection
+#
+# 3. Artifacts publicados con nombre correcto:
+#    - task: PublishPipelineArtifact@1
+#      inputs:
+#        targetPath: 'target'
+#        artifact: 'maven-build'
+#
+# PARA JAVA/MAVEN:
+# ───────────────
+# • Veracode SAST necesita los JARs compilados
+# • Ejecutar DESPUÉS de 'mvn package'
+# • Recomendado: Fat JAR con dependencias (maven-shade-plugin)
+# • Excluir: *-sources.jar, *-javadoc.jar, test JARs
+#
+# ============================================================
