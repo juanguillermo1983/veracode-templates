@@ -1,0 +1,143 @@
+# ============================================================
+# Veracode SAST Template - Node.js
+# ============================================================
+#
+# Este template ejecuta Veracode Static Analysis para Node.js.
+#
+# MODO MOCK: Funciona SIN credenciales para testing
+# MODO REAL: Requiere credenciales en Variable Group y artefactos
+#
+# USO:
+# - template: nodejs/veracode-sast-nodejs.yml@veracode_templates
+#   parameters:
+#     appName: 'SecureApp-Demo'
+#     artifactName: 'node-build'
+#     mockMode: true
+#
+# ============================================================
+
+parameters:
+  - name: appName
+    type: string
+
+  - name: artifactName
+    type: string
+    default: 'node-build'
+
+  - name: blockOnFailure
+    type: boolean
+    default: true
+
+  - name: scanTimeout
+    type: number
+    default: 60
+
+  - name: mockMode
+    type: boolean
+    default: false
+
+steps:
+
+  # ═════════ MOCK MODE ═════════
+  - ${{ if eq(parameters.mockMode, true) }}:
+    - script: |
+        echo "=========================================="
+        echo "🛡️  Veracode SAST - MOCK MODE (Node.js)"
+        echo "=========================================="
+        echo ""
+        echo "ℹ️ Running in mock mode (no credentials needed)"
+        echo "Application: ${{ parameters.appName }}"
+        echo "Artifact (expected): ${{ parameters.artifactName }}"
+        echo ""
+
+        echo "📦 Simulating upload of dist/ folder..."
+        echo "   Files: main.js, routes.js, utils.js"
+        echo "   Size: 4.7 MB"
+        echo ""
+
+        echo "🔍 Simulating Veracode SAST scan..."
+        sleep 2
+
+        echo ""
+        echo "📊 Mock SAST Results:"
+        echo "   ┌────────────────────────────────────┐"
+        echo "   │ Scan Status:             ✅ Complete│"
+        echo "   │ Files Scanned:                  58 │"
+        echo "   │ Lines of JavaScript:         12,403│"
+        echo "   │ Security Flaws Found:            3 │"
+        echo "   │   • HIGH: 1                       │"
+        echo "   │   • MEDIUM: 1                     │"
+        echo "   │   • LOW: 1                        │"
+        echo "   │ Policy Compliance:       ✅ PASSED │"
+        echo "   └────────────────────────────────────┘"
+        echo ""
+        echo "📋 Sample Findings (mock):"
+        echo "  1. [HIGH] SQL Injection risk"
+        echo "     File: controllers/user.js:89"
+        echo "     CWE-89"
+        echo ""
+        echo "✅ Veracode SAST completed successfully (mock mode)"
+        echo ""
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "To enable real scans:"
+        echo " 1. Create Variable Group: veracode-credentials"
+        echo " 2. Add: VERACODE_API_ID, VERACODE_API_KEY"
+        echo " 3. Create service connection: VeracodeConnection"
+        echo " 4. Set mockMode: false"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        exit 0
+      displayName: "Veracode SAST (Mock Mode)"
+
+  # ═════════ REAL MODE ═════════
+  - ${{ if eq(parameters.mockMode, false) }}:
+
+    - task: DownloadPipelineArtifact@2
+      displayName: "Download Build Artifacts"
+      inputs:
+        artifactName: '${{ parameters.artifactName }}'
+        buildType: 'current'
+        targetPath: '$(Pipeline.Workspace)/artifacts'
+
+    - script: |
+        echo "=========================================="
+        echo "📦 Veracode SAST - Node Artifact Validation"
+        echo "=========================================="
+
+        cd "$(Pipeline.Workspace)/artifacts"
+
+        echo "📁 Listing files..."
+        ls -alh .
+
+        FILE_COUNT=$(find . -type f | wc -l)
+        echo "Files found: $FILE_COUNT"
+
+        if [ $FILE_COUNT -eq 0 ]; then
+          echo "❌ ERROR: No files to scan"
+          exit 1
+        fi
+
+        echo "✅ Validation passed"
+      displayName: "Validate Artifact Contents"
+
+    - task: Veracode@3
+      displayName: "Upload to Veracode SAST"
+      inputs:
+        AnalysisService: "VeracodeConnection"
+        veracodeAppProfile: '${{ parameters.appName }}'
+        version: "$(Build.BuildNumber)-$(Build.SourceBranchName)"
+        createProfile: false
+        filepath: "$(Pipeline.Workspace)/artifacts"
+        failBuildIfUploadAndScanBuildStepFails: ${{ parameters.blockOnFailure }}
+        failBuildOnPolicyFail: ${{ parameters.blockOnFailure }}
+        importResults: true
+        maximumWaitTime: '${{ parameters.scanTimeout }}'
+
+    - script: |
+        echo "=========================================="
+        echo "✅ Veracode SAST Completed"
+        echo "Application: ${{ parameters.appName }}"
+        echo "View results at:"
+        echo "https://analysiscenter.veracode.com"
+        echo "=========================================="
+      displayName: "Scan Summary"
+      condition: always()

@@ -1,0 +1,78 @@
+# ============================================================
+# Veracode SCA Template - Node.js
+# ============================================================
+
+parameters:
+  - name: appName
+    type: string
+
+  - name: projectPath
+    type: string
+    default: '$(System.DefaultWorkingDirectory)'
+
+  - name: cvssThreshold
+    type: number
+    default: 7.0
+
+  - name: mockMode
+    type: boolean
+    default: false
+
+steps:
+  # ═════════ MOCK MODE ═════════
+  - ${{ if eq(parameters.mockMode, true) }}:
+    - script: |
+        echo "=========================================="
+        echo "📦 Veracode SCA - MOCK MODE (Node.js)"
+        echo "=========================================="
+        echo "Application: ${{ parameters.appName }}"
+        echo "Scanning package-lock.json"
+        echo ""
+
+        echo "🔍 Simulating dependency analysis..."
+        sleep 2
+
+        echo "📊 Mock Results:"
+        echo "   ┌────────────────────────────────────┐"
+        echo "   │ Packages Scanned:              158 │"
+        echo "   │ Vulnerabilities Found:           4 │"
+        echo "   │  • CRITICAL: 0                   │"
+        echo "   │  • HIGH: 1                       │"
+        echo "   │  • MEDIUM: 2                     │"
+        echo "   │  • LOW: 1                        │"
+        echo "   │ Policy:                 ✅ PASSED │"
+        echo "   └────────────────────────────────────┘"
+        echo ""
+        echo "✅ Veracode SCA completed (mock)"
+        exit 0
+      displayName: "Veracode SCA (Mock)"
+
+  # ═════════ REAL MODE ═════════
+  - ${{ if eq(parameters.mockMode, false) }}:
+    - script: |
+        echo "Installing Veracode SCA agent..."
+        curl -sSL https://download.sourceclear.com/ci.sh | sh
+      displayName: "Install SCA Agent"
+      env:
+        SRCCLR_API_TOKEN: $(VERACODE_SCA_TOKEN)
+
+    - script: |
+        cd "${{ parameters.projectPath }}"
+
+        echo "=========================================="
+        echo "📦 Veracode SCA - Node Dependency Scan"
+        echo "=========================================="
+        echo "Scanning package-lock.json"
+        echo ""
+
+        if [ ! -f "package-lock.json" ]; then
+          echo "❌ ERROR: package-lock.json not found"
+          exit 1
+        fi
+
+        echo "✅ Lockfile found"
+        echo "Running scan..."
+        srcclr scan --update-advisor
+      displayName: "Run Veracode SCA"
+      env:
+        SRCCLR_API_TOKEN: $(VERACODE_SCA_TOKEN)
