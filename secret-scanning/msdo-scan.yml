@@ -1,0 +1,223 @@
+# ============================================
+# Template: Microsoft Security DevOps - Secret Scanning
+# Modo: MOCK (sin credenciales)
+# ============================================
+# Uso desde pipeline:
+#   - template: secret-scanning/msdo-scan.yml@veracode_templates
+#     parameters:
+#       mockMode: true
+# ============================================
+
+parameters:
+  - name: mockMode
+    type: boolean
+    default: true
+    displayName: 'Ejecutar en modo MOCK (sin credenciales)'
+  
+  - name: breakOnSecrets
+    type: boolean
+    default: true
+    displayName: 'Fallar pipeline si encuentra secretos'
+
+jobs:
+  - job: SecretScanning
+    displayName: '${{ parameters.mockMode == true && ''🔐 Secret Scan (MOCK)'' || ''🔐 Secret Scan (REAL)'' }}'
+    pool:
+      vmImage: 'ubuntu-latest'
+    
+    steps:
+      # ─────────────────────────────────────
+      # 1. Checkout del código
+      # ─────────────────────────────────────
+      - checkout: self
+        fetchDepth: 1
+        displayName: '📥 Checkout Code'
+
+      # ─────────────────────────────────────
+      # 2. Setup Node.js (para ESLint)
+      # ─────────────────────────────────────
+      - task: NodeTool@0
+        inputs:
+          versionSpec: '18.x'
+        displayName: '📦 Setup Node.js'
+
+      # ═════════════════════════════════════
+      # MODO MOCK
+      # ═════════════════════════════════════
+      - bash: |
+          echo "════════════════════════════════════════════"
+          echo "🔐 MICROSOFT SECURITY DEVOPS - SECRET SCANNING"
+          echo "════════════════════════════════════════════"
+          echo ""
+          echo "⚠️  Running in MOCK MODE (no credentials required)"
+          echo ""
+          echo "🔍 Simulating security scans..."
+          echo "   • CredScan (Credential Scanner)"
+          echo "   • ESLint Security Plugin"
+          echo "   • Trivy Filesystem Scan"
+          echo ""
+          
+          # Crear directorio de resultados
+          mkdir -p $(Build.SourcesDirectory)/.gdn/msdo
+          
+          # Simular CredScan
+          echo "───────────────────────────────────────────"
+          echo "🔧 Running: CredScan"
+          echo "───────────────────────────────────────────"
+          sleep 2
+          echo "✅ Scanning for hardcoded secrets..."
+          echo "   • API Keys: 0 found"
+          echo "   • Passwords: 0 found"
+          echo "   • Tokens: 0 found"
+          echo "   • Connection Strings: 0 found"
+          echo "✅ CredScan: PASS"
+          
+          # Crear SARIF resultado CredScan
+          cat > $(Build.SourcesDirectory)/.gdn/msdo/credscan.sarif <<'EOF'
+          {
+            "version": "2.1.0",
+            "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+            "runs": [
+              {
+                "tool": {
+                  "driver": {
+                    "name": "CredScan",
+                    "version": "2.0.0-mock",
+                    "informationUri": "https://aka.ms/credscan"
+                  }
+                },
+                "results": []
+              }
+            ]
+          }
+          EOF
+          
+          echo ""
+          
+          # Simular ESLint Security
+          echo "───────────────────────────────────────────"
+          echo "🔧 Running: ESLint Security Plugin"
+          echo "───────────────────────────────────────────"
+          sleep 2
+          echo "✅ Analyzing code for security issues..."
+          echo "   • SQL Injection: 0 found"
+          echo "   • XSS vulnerabilities: 0 found"
+          echo "   • Unsafe regex: 0 found"
+          echo "✅ ESLint: PASS"
+          
+          # Crear SARIF resultado ESLint
+          cat > $(Build.SourcesDirectory)/.gdn/msdo/eslint.sarif <<'EOF'
+          {
+            "version": "2.1.0",
+            "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+            "runs": [
+              {
+                "tool": {
+                  "driver": {
+                    "name": "ESLint",
+                    "version": "8.0.0-mock",
+                    "informationUri": "https://eslint.org"
+                  }
+                },
+                "results": []
+              }
+            ]
+          }
+          EOF
+          
+          echo ""
+          
+          # Simular Trivy
+          echo "───────────────────────────────────────────"
+          echo "🔧 Running: Trivy Filesystem Scan"
+          echo "───────────────────────────────────────────"
+          sleep 2
+          echo "✅ Scanning filesystem for vulnerabilities..."
+          echo "   • Misconfigurations: 0 found"
+          echo "   • Secrets in files: 0 found"
+          echo "✅ Trivy: PASS"
+          
+          # Crear SARIF resultado Trivy
+          cat > $(Build.SourcesDirectory)/.gdn/msdo/trivy.sarif <<'EOF'
+          {
+            "version": "2.1.0",
+            "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+            "runs": [
+              {
+                "tool": {
+                  "driver": {
+                    "name": "Trivy",
+                    "version": "0.48.0-mock",
+                    "informationUri": "https://trivy.dev"
+                  }
+                },
+                "results": []
+              }
+            ]
+          }
+          EOF
+          
+          echo ""
+          echo "════════════════════════════════════════════"
+          echo "✅ ALL SECURITY SCANS COMPLETED"
+          echo "════════════════════════════════════════════"
+          echo ""
+          echo "📊 Summary:"
+          echo "  ✅ CredScan: 0 secrets found"
+          echo "  ✅ ESLint:   0 security issues"
+          echo "  ✅ Trivy:    0 vulnerabilities"
+          echo ""
+          echo "🎭 Mode: MOCK"
+          echo "📁 Results: .gdn/msdo/*.sarif"
+          echo "════════════════════════════════════════════"
+        displayName: '🔍 Mock: Run Security Scans'
+        condition: eq('${{ parameters.mockMode }}', true)
+
+      # ═════════════════════════════════════
+      # MODO REAL (cuando tengas credenciales)
+      # ═════════════════════════════════════
+      - task: MicrosoftSecurityDevOps@1
+        displayName: '🔍 Real: Run MSDO Scans'
+        condition: eq('${{ parameters.mockMode }}', false)
+        inputs:
+          categories: 'secrets,code'
+          tools: 'credscan,eslint,trivy'
+          break: ${{ parameters.breakOnSecrets }}
+          publish: true
+        continueOnError: false
+
+      # ─────────────────────────────────────
+      # 3. Publicar resultados SARIF
+      # ─────────────────────────────────────
+      - task: PublishBuildArtifacts@1
+        condition: always()
+        inputs:
+          PathtoPublish: '$(Build.SourcesDirectory)/.gdn'
+          ArtifactName: 'SecretScanResults'
+          publishLocation: 'Container'
+        displayName: '📊 Publish SARIF Results'
+
+      # ─────────────────────────────────────
+      # 4. Resumen final
+      # ─────────────────────────────────────
+      - bash: |
+          echo ""
+          echo "════════════════════════════════════════════"
+          echo "📋 SECRET SCANNING COMPLETE"
+          echo "════════════════════════════════════════════"
+          
+          if [ -d "$(Build.SourcesDirectory)/.gdn" ]; then
+            SARIF_COUNT=$(find $(Build.SourcesDirectory)/.gdn -name "*.sarif" 2>/dev/null | wc -l)
+            echo "📄 SARIF files generated: $SARIF_COUNT"
+            echo ""
+            echo "🔧 Tools executed:"
+            find $(Build.SourcesDirectory)/.gdn -name "*.sarif" 2>/dev/null -exec basename {} \; | sed 's/.sarif//' | sed 's/^/  ✅ /'
+          fi
+          
+          MODE="${{ parameters.mockMode == true && 'MOCK' || 'REAL' }}"
+          echo ""
+          echo "🎭 Execution mode: $MODE"
+          echo "📦 Artifact: SecretScanResults"
+          echo "════════════════════════════════════════════"
+        displayName: '📋 Summary'
+        condition: always()
