@@ -1,6 +1,6 @@
 # ============================================
 # Template: Microsoft Security DevOps - Secret Scanning
-# Modo: MOCK (sin credenciales)
+# Modo: MOCK y REAL (extensión instalada)
 # ============================================
 # Uso desde pipeline:
 #   - template: secret-scanning/msdo-scan.yml@veracode_templates
@@ -21,7 +21,12 @@ parameters:
 
 jobs:
   - job: SecretScanning
-    displayName: '${{ parameters.mockMode == true && ''🔐 Secret Scan (MOCK)'' || ''🔐 Secret Scan (REAL)'' }}'
+    # ✅ FIX: Usar if/else en lugar de expresión ternaria
+    ${{ if eq(parameters.mockMode, true) }}:
+      displayName: '🔐 Secret Scan (MOCK)'
+    ${{ else }}:
+      displayName: '🔐 Secret Scan (REAL)'
+    
     pool:
       vmImage: 'ubuntu-latest'
     
@@ -174,7 +179,7 @@ jobs:
         condition: eq('${{ parameters.mockMode }}', true)
 
       # ═════════════════════════════════════
-      # MODO REAL (cuando tengas credenciales)
+      # MODO REAL (con extensión instalada)
       # ═════════════════════════════════════
       - task: MicrosoftSecurityDevOps@1
         displayName: '🔍 Real: Run MSDO Scans'
@@ -214,9 +219,16 @@ jobs:
             find $(Build.SourcesDirectory)/.gdn -name "*.sarif" 2>/dev/null -exec basename {} \; | sed 's/.sarif//' | sed 's/^/  ✅ /'
           fi
           
-          MODE="${{ parameters.mockMode == true && 'MOCK' || 'REAL' }}"
-          echo ""
-          echo "🎭 Execution mode: $MODE"
+          # ✅ FIX: Evaluar parámetro correctamente
+          MODE="${{ parameters.mockMode }}"
+          if [ "$MODE" == "True" ] || [ "$MODE" == "true" ]; then
+            echo ""
+            echo "🎭 Execution mode: MOCK"
+          else
+            echo ""
+            echo "🎭 Execution mode: REAL"
+          fi
+          
           echo "📦 Artifact: SecretScanResults"
           echo "════════════════════════════════════════════"
         displayName: '📋 Summary'
